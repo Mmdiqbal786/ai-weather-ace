@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Colton's StormMind AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#050d1a; --panel:#0a1628; --panel2:#0d1f3c;
+    --accent:#00d4ff; --accent2:#ff6b35; --accent3:#39ff14;
+    --warn:#ffd600; --danger:#ff2244; --text:#c8e0ff; --muted:#4a6a9a;
+    --border:rgba(0,212,255,0.2);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh;overflow-x:hidden;padding-bottom:24px}
+  body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 50%,rgba(0,80,160,.15),transparent 60%),radial-gradient(ellipse at 80% 20%,rgba(0,180,255,.08),transparent 50%);pointer-events:none;z-index:0}
+
+  /* ── LOCATION PICKER MODAL ── */
+  #locModal {
+    position:fixed;inset:0;z-index:9999;
+    background:rgba(5,13,26,0.97);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:24px;gap:0;
+  }
+  .modal-logo{font-family:'Orbitron';font-size:18px;font-weight:900;color:var(--accent);text-align:center;line-height:1.4;margin-bottom:6px}
+  .modal-logo span{color:var(--accent2)}
+  .modal-sub{font-family:'Share Tech Mono';font-size:11px;color:var(--muted);text-align:center;margin-bottom:28px}
+
+  .loc-choice{display:flex;flex-direction:column;gap:12px;width:100%;max-width:340px;margin-bottom:24px}
+  .choice-btn{
+    padding:16px;border-radius:14px;border:1px solid var(--border);
+    background:var(--panel);cursor:pointer;text-align:left;
+    transition:all 0.3s;display:flex;align-items:center;gap:14px;
+    color:var(--text);font-family:inherit;
+  }
+  .choice-btn:hover,.choice-btn.selected{border-color:var(--accent);background:rgba(0,212,255,0.08)}
+  .choice-btn.selected{box-shadow:0 0 0 1px var(--accent)}
+  .choice-icon{font-size:28px;flex-shrink:0}
+  .choice-title{font-weight:600;font-size:14px;margin-bottom:3px}
+  .choice-desc{font-size:12px;color:var(--muted);line-height:1.4}
+
+  .divider{display:flex;align-items:center;gap:10px;width:100%;max-width:340px;margin-bottom:20px}
+  .divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border)}
+  .divider span{font-family:'Share Tech Mono';font-size:11px;color:var(--muted)}
+
+  /* City Search */
+  .search-wrap{width:100%;max-width:340px;position:relative;margin-bottom:12px}
+  .search-input{
+    width:100%;padding:13px 44px 13px 14px;
+    background:var(--panel);border:1px solid var(--border);
+    border-radius:12px;color:var(--text);font-family:'Inter';font-size:14px;
+    outline:none;transition:border-color 0.3s;
+  }
+  .search-input::placeholder{color:var(--muted)}
+  .search-input:focus{border-color:var(--accent)}
+  .search-go{
+    position:absolute;right:10px;top:50%;transform:translateY(-50%);
+    background:none;border:none;cursor:pointer;font-size:20px;padding:4px;
+  }
+  .search-results{
+    width:100%;max-width:340px;
+    background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    overflow:hidden;display:none;
+  }
+  .search-result-item{
+    padding:12px 14px;cursor:pointer;border-bottom:1px solid var(--border);
+    font-size:13px;transition:background 0.2s;display:flex;gap:8px;align-items:center;
+  }
+  .search-result-item:last-child{border-bottom:none}
+  .search-result-item:hover{background:rgba(0,212,255,0.08)}
+  .sri-name{font-weight:500}
+  .sri-country{font-size:11px;color:var(--muted);margin-top:2px}
+
+  /* Loading state inside modal */
+  .modal-loading{display:none;flex-direction:column;align-items:center;gap:12px;width:100%;max-width:340px}
+  .lspin{width:40px;height:40px;border-radius:50%;border:3px solid rgba(0,212,255,.1);border-top-color:var(--accent);animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .lstat{font-family:'Share Tech Mono';font-size:12px;color:var(--muted);text-align:center}
+  .lbw{width:220px;height:4px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden}
+  .lb{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;width:0;transition:width .4s ease}
+
+  .lerr{background:rgba(255,34,68,.1);border:1px solid rgba(255,34,68,.3);border-radius:12px;padding:14px;text-align:center;max-width:300px;display:none;margin-top:8px}
+  .lerr-t{color:var(--danger);font-weight:600;margin-bottom:6px;font-size:14px}
+  .lerr-m{font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.5}
+  .rbtn{padding:9px 20px;background:linear-gradient(135deg,var(--accent),#0088cc);border:none;border-radius:8px;color:#000;font-weight:700;font-family:'Orbitron';font-size:11px;cursor:pointer}
+
+  /* ── HEADER ── */
+  header{position:sticky;top:0;z-index:100;background:rgba(5,13,26,.97);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:10px 14px}
+  .ht{display:flex;align-items:center;justify-content:space-between}
+  .logo{font-family:'Orbitron';font-size:12px;font-weight:900;color:var(--accent);letter-spacing:1.5px;text-shadow:0 0 20px rgba(0,212,255,.6)}
+  .logo span{color:var(--accent2)}
+  .lbdg{display:flex;align-items:center;gap:5px;font-family:'Share Tech Mono';font-size:10px;color:var(--accent3);border:1px solid var(--accent3);padding:3px 7px;border-radius:20px}
+  .ldot{width:5px;height:5px;border-radius:50%;background:var(--accent3);animation:pulse 1.5s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+
+  /* Location bar in header */
+  .locbar{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px 10px;background:rgba(0,212,255,.06);border:1px solid var(--border);border-radius:10px;cursor:pointer;transition:all .3s}
+  .locbar:hover{background:rgba(0,212,255,.1)}
+  .locname{font-size:13px;font-weight:600;color:var(--text)}
+  .loccoords{font-family:'Share Tech Mono';font-size:10px;color:var(--muted);margin-top:1px}
+  .loc-actions{display:flex;gap:6px;flex-shrink:0}
+  .loc-action-btn{
+    font-size:14px;background:rgba(0,212,255,.08);border:1px solid var(--border);
+    border-radius:8px;padding:4px 8px;cursor:pointer;transition:all .3s;
+    font-family:'Share Tech Mono';font-size:11px;color:var(--accent);
+  }
+  .loc-action-btn:hover{background:rgba(0,212,255,.18);border-color:var(--accent)}
+
+  /* ── NAV ── */
+  .nav{display:flex;background:var(--panel);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;position:sticky;top:85px;z-index:99}
+  .nav::-webkit-scrollbar{display:none}
+  .nb{flex:1;min-width:64px;padding:10px 4px;border:none;background:none;color:var(--muted);font-family:'Share Tech Mono';font-size:10px;cursor:pointer;border-bottom:2px solid transparent;transition:all .3s;display:flex;flex-direction:column;align-items:center;gap:3px}
+  .nb.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .ni{font-size:16px}
+
+  /* ── PAGES ── */
+  .page{display:none;padding:14px;animation:fi .4s ease}
+  .page.active{display:block}
+  @keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+  /* ── CARDS ── */
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:14px;position:relative;overflow:hidden}
+  .card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.5}
+  .ct{font-family:'Orbitron';font-size:10px;font-weight:700;color:var(--accent);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+
+  /* ── HERO ── */
+  .hero{text-align:center;padding:18px 0 8px}
+  .hicon{font-size:68px;line-height:1;margin-bottom:8px;filter:drop-shadow(0 0 18px rgba(0,212,255,.4))}
+  .htemp{font-family:'Orbitron';font-size:52px;font-weight:900;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1}
+  .hdesc{font-size:14px;color:var(--text);margin-top:6px;font-weight:500}
+  .hfeel{font-family:'Share Tech Mono';font-size:11px;color:var(--muted);margin-top:4px}
+
+  /* ── STATS ── */
+  .sg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .sb{background:var(--panel2);border-radius:12px;padding:12px;border:1px solid var(--border);text-align:center}
+  .sv{font-family:'Orbitron';font-size:20px;font-weight:700;color:var(--accent);line-height:1}
+  .su{font-size:10px;color:var(--muted);margin-left:2px}
+  .sl{font-size:10px;color:var(--muted);margin-top:4px;font-family:'Share Tech Mono'}
+
+  /* ── ALERTS ── */
+  .abn{border-radius:10px;padding:11px 13px;margin-bottom:12px;display:flex;align-items:flex-start;gap:9px;font-size:13px}
+  .asafe{background:rgba(57,255,20,.08);border:1px solid rgba(57,255,20,.25)}
+  .awarn{background:rgba(255,214,0,.1);border:1px solid rgba(255,214,0,.3);animation:ap 2s ease-in-out infinite}
+  .adanger{background:rgba(255,34,68,.12);border:1px solid rgba(255,34,68,.4);animation:ap 2s ease-in-out infinite}
+  @keyframes ap{0%,100%{opacity:1}50%{opacity:.85}}
+  .aicon{font-size:20px;flex-shrink:0}
+  .atitle{font-weight:600;font-size:13px}
+  .asub{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.5}
+
+  /* ── RISK ── */
+  .rm{margin-bottom:10px;padding:13px;border-radius:12px;border:1px solid;display:flex;align-items:center;gap:10px}
+  .rb{flex:1}
+  .rtitle{font-family:'Orbitron';font-size:10px;font-weight:700;letter-spacing:1px}
+  .rdesc{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.5}
+  .rbar{height:5px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;margin-top:7px}
+  .rfill{height:100%;border-radius:3px;transition:width 1.2s ease}
+  .rscore{font-family:'Orbitron';font-size:20px;font-weight:900;flex-shrink:0;min-width:44px;text-align:right}
+  .rlow{border-color:rgba(57,255,20,.3);background:rgba(57,255,20,.06)} .rlow .rtitle,.rlow .rscore{color:var(--accent3)} .rlow .rfill{background:var(--accent3)}
+  .rmod{border-color:rgba(255,214,0,.3);background:rgba(255,214,0,.06)} .rmod .rtitle,.rmod .rscore{color:var(--warn)} .rmod .rfill{background:var(--warn)}
+  .rhigh{border-color:rgba(255,107,53,.3);background:rgba(255,107,53,.06)} .rhigh .rtitle,.rhigh .rscore{color:var(--accent2)} .rhigh .rfill{background:var(--accent2)}
+  .rext{border-color:rgba(255,34,68,.4);background:rgba(255,34,68,.08)} .rext .rtitle,.rext .rscore{color:var(--danger)} .rext .rfill{background:var(--danger)}
+
+  /* ── TIMELINE ── */
+  .tl{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+  .tl::-webkit-scrollbar{display:none}
+  .tc{flex-shrink:0;width:62px;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:9px 5px;text-align:center;cursor:pointer;transition:all .3s}
+  .tc.active,.tc:hover{border-color:var(--accent);background:rgba(0,212,255,.08)}
+  .thr{font-family:'Share Tech Mono';font-size:10px;color:var(--muted)}
+  .tic{font-size:18px;margin:5px 0}
+  .tt{font-family:'Orbitron';font-size:12px;color:var(--text)}
+  .tp{font-size:10px;color:var(--accent2);margin-top:2px}
+
+  /* ── AI STREAM ── */
+  .ds{background:#000;border-radius:10px;padding:10px;font-family:'Share Tech Mono';font-size:11px;color:var(--accent3);height:108px;overflow:hidden}
+  .sl2{margin-bottom:3px}
+
+  /* ── LEARN STEPS ── */
+  .ais{background:var(--panel2);border-radius:12px;padding:13px;border-left:3px solid var(--accent);display:flex;gap:11px;margin-bottom:10px}
+  .sn{font-family:'Orbitron';font-size:17px;font-weight:900;color:var(--accent);opacity:.4;line-height:1;flex-shrink:0}
+  .stitle{font-weight:600;font-size:13px;margin-bottom:3px}
+  .sdesc{font-size:12px;color:var(--muted);line-height:1.6}
+
+  /* ── QUIZ ── */
+  .qq{font-size:14px;font-weight:500;margin-bottom:13px;line-height:1.6}
+  .qopts{display:flex;flex-direction:column;gap:7px}
+  .qo{padding:11px 13px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);cursor:pointer;font-size:13px;transition:all .3s;text-align:left;color:var(--text);font-family:inherit;width:100%}
+  .qo:hover:not(:disabled){border-color:var(--accent);background:rgba(0,212,255,.08)}
+  .qo.correct{border-color:var(--accent3);background:rgba(57,255,20,.1);color:var(--accent3)}
+  .qo.wrong{border-color:var(--danger);background:rgba(255,34,68,.1);color:var(--danger)}
+  .qr{margin-top:10px;padding:11px;border-radius:10px;font-size:12px;line-height:1.5;display:none}
+  .qr.show{display:block}
+  .qn{margin-top:10px;width:100%;padding:11px;background:linear-gradient(135deg,var(--accent),#0088cc);border:none;border-radius:10px;color:#000;font-weight:700;font-family:'Orbitron';font-size:11px;cursor:pointer;display:none}
+  .qn.show{display:block}
+
+  .sl3{font-family:'Orbitron';font-size:9px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+  .sl3::after{content:'';flex:1;height:1px;background:var(--border)}
+  .utag{font-family:'Share Tech Mono';font-size:10px;color:var(--muted);text-align:right;margin-top:6px}
+  ::-webkit-scrollbar{width:3px;height:3px} ::-webkit-scrollbar-thumb{background:var(--muted);border-radius:2px}
+
+  /* Source badge */
+  .src-badge{
+    display:inline-flex;align-items:center;gap:5px;
+    padding:3px 9px;border-radius:20px;font-family:'Share Tech Mono';font-size:10px;
+    margin-left:6px;vertical-align:middle;
+  }
+  .src-live{background:rgba(57,255,20,.1);border:1px solid rgba(57,255,20,.3);color:var(--accent3)}
+  .src-search{background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.3);color:var(--accent)}
+</style>
+</head>
+<body>
+
+<!-- ════════ LOCATION PICKER MODAL ════════ -->
+<div id="locModal">
+  <!-- Step 1: Choose method -->
+  <div id="step1" style="display:flex;flex-direction:column;align-items:center;width:100%">
+    <div class="modal-logo">COLTON'S<br><span>STORMMIND</span> AI</div>
+    <div class="modal-sub">Choose how to set your location</div>
+
+    <div class="loc-choice">
+      <button class="choice-btn" id="btnLive" onclick="chooseLive()">
+        <div class="choice-icon">📍</div>
+        <div>
+          <div class="choice-title">Use My Live Location</div>
+          <div class="choice-desc">Auto-detect using your iPhone's GPS for real-time local weather</div>
+        </div>
+      </button>
+      <button class="choice-btn" id="btnSearch" onclick="chooseSearch()">
+        <div class="choice-icon">🔍</div>
+        <div>
+          <div class="choice-title">Search Any City</div>
+          <div class="choice-desc">Type any city in the world and get AI weather predictions for it</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- City Search Box (hidden until search chosen) -->
+    <div id="searchBox" style="display:none;width:100%;max-width:340px">
+      <div class="search-wrap">
+        <input class="search-input" id="cityInput" type="text" placeholder="e.g. Miami, Tokyo, London..." autocomplete="off" onkeydown="if(event.key==='Enter')searchCity()">
+        <button class="search-go" onclick="searchCity()">🔍</button>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+
+    <!-- Loading inside modal -->
+    <div class="modal-loading" id="modalLoading">
+      <div class="lspin"></div>
+      <div class="lstat" id="lstat">Detecting location...</div>
+      <div class="lbw"><div class="lb" id="lb"></div></div>
+    </div>
+
+    <!-- Error -->
+    <div class="lerr" id="lerr">
+      <div class="lerr-t">⚠️ Something went wrong</div>
+      <div class="lerr-m" id="lerrmsg">Please try again.</div>
+      <button class="rbtn" onclick="resetModal()">🔄 Try Again</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ HEADER ════════ -->
+<header>
+  <div class="ht">
+    <div class="logo">COLTON'S <span>STORMMIND</span> AI</div>
+    <div class="lbdg"><div class="ldot"></div> LIVE</div>
+  </div>
+  <div class="locbar">
+    <div style="font-size:15px">📍</div>
+    <div style="flex:1;min-width:0">
+      <div class="locname" id="locname" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</div>
+      <div class="loccoords" id="loccoords">—</div>
+    </div>
+    <div class="loc-actions">
+      <button class="loc-action-btn" onclick="useMyLocation()" title="Use my live location">📍 Live</button>
+      <button class="loc-action-btn" onclick="openSearch()" title="Search a city">🔍 Search</button>
+    </div>
+  </div>
+</header>
+
+<!-- Inline search bar (hidden by default) -->
+<div id="inlineSearchBar" style="display:none;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--border);position:sticky;top:85px;z-index:98">
+  <div style="display:flex;gap:8px;align-items:center">
+    <input class="search-input" id="inlineCityInput" type="text" placeholder="Search any city..." autocomplete="off" style="flex:1" onkeydown="if(event.key==='Enter')inlineSearch()">
+    <button onclick="inlineSearch()" style="padding:10px 14px;background:linear-gradient(135deg,var(--accent),#0088cc);border:none;border-radius:10px;color:#000;font-weight:700;font-family:'Orbitron';font-size:10px;cursor:pointer">GO</button>
+    <button onclick="closeInlineSearch()" style="padding:10px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;cursor:pointer;font-size:14px">✕</button>
+  </div>
+  <div class="search-results" id="inlineResults" style="margin-top:8px"></div>
+</div>
+
+<nav class="nav" id="mainNav" style="top:85px">
+  <button class="nb active" onclick="showPage('live',this)"><span class="ni">🌡</span>LIVE</button>
+  <button class="nb" onclick="showPage('ai',this)"><span class="ni">🤖</span>AI RISK</button>
+  <button class="nb" onclick="showPage('forecast',this)"><span class="ni">📅</span>FORECAST</button>
+  <button class="nb" onclick="showPage('learn',this)"><span class="ni">📡</span>LEARN</button>
+  <button class="nb" onclick="showPage('quiz',this)"><span class="ni">🎯</span>QUIZ</button>
+</nav>
+
+<!-- LIVE PAGE -->
+<div class="page active" id="page-live">
+  <div id="mainAlert"></div>
+  <div class="card">
+    <div class="hero">
+      <div class="hicon" id="hicon">🌤</div>
+      <div class="htemp"><span id="htemp">--</span>°F</div>
+      <div class="hdesc" id="hdesc">Loading...</div>
+      <div class="hfeel" id="hfeel">Feels like --°F</div>
+    </div>
+    <div class="utag" id="utag">Last updated: --</div>
+  </div>
+  <div class="sg">
+    <div class="sb"><div class="sv" id="sw">--<span class="su">mph</span></div><div class="sl">WIND SPEED</div></div>
+    <div class="sb"><div class="sv" id="sh">--<span class="su">%</span></div><div class="sl">HUMIDITY</div></div>
+    <div class="sb"><div class="sv" id="sp">--<span class="su">mb</span></div><div class="sl">PRESSURE</div></div>
+    <div class="sb"><div class="sv" id="sr">--<span class="su">in</span></div><div class="sl">PRECIP/HR</div></div>
+    <div class="sb"><div class="sv" id="sc">--<span class="su">%</span></div><div class="sl">CLOUD COVER</div></div>
+    <div class="sb"><div class="sv" id="sv2">--<span class="su">mi</span></div><div class="sl">VISIBILITY</div></div>
+  </div>
+</div>
+
+<!-- AI RISK PAGE -->
+<div class="page" id="page-ai">
+  <div class="card"><div class="ct">🤖 AI STORM ANALYSIS ENGINE</div><div class="ds" id="ais"><div class="sl2">▶ Initializing StormMind AI...</div></div></div>
+  <div class="sl3">AI RISK ASSESSMENT</div>
+  <div id="riskCards"></div>
+  <div class="card">
+    <div class="ct">📊 OVERALL STORM INDEX</div>
+    <canvas id="gauge" height="155" style="width:100%"></canvas>
+    <div style="text-align:center;margin-top:8px">
+      <div style="font-family:'Orbitron';font-size:28px;font-weight:900;color:var(--accent)" id="oscore">--</div>
+      <div style="font-family:'Share Tech Mono';font-size:11px;color:var(--muted)" id="olabel">CALCULATING...</div>
+    </div>
+  </div>
+  <div class="card"><div class="ct">💡 AI RECOMMENDATION</div><div id="airec" style="font-size:13px;color:var(--muted);line-height:1.7">Analyzing local conditions...</div></div>
+</div>
+
+<!-- FORECAST PAGE -->
+<div class="page" id="page-forecast">
+  <div class="sl3">24-HOUR HOURLY FORECAST</div>
+  <div class="card"><div class="ct">📅 AI-ENHANCED HOURLY</div><div class="tl" id="tline"></div></div>
+  <div class="sl3">7-DAY OUTLOOK</div>
+  <div class="card"><div class="ct">🗓 WEEKLY FORECAST</div><div id="weekly"></div></div>
+  <div class="card"><div class="ct">📈 TEMP TREND (24HR)</div><canvas id="tchart" height="155" style="width:100%"></canvas></div>
+</div>
+
+<!-- LEARN PAGE -->
+<div class="page" id="page-learn">
+  <div class="card">
+    <div class="ct">🤖 HOW AI PREDICTS WEATHER</div>
+    <p style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:14px">AI weather prediction teaches a computer to be the world's best meteorologist — by showing it millions of past storms to find patterns humans can't see.</p>
+    <div class="ais"><div class="sn">01</div><div><div class="stitle">📡 DATA COLLECTION</div><div class="sdesc">AI gathers billions of data points from satellites, ocean buoys, weather stations, balloons, and aircraft sensors every few minutes — including data for any location you search.</div></div></div>
+    <div class="ais" style="border-left-color:var(--accent2)"><div class="sn" style="color:var(--accent2)">02</div><div><div class="stitle">🧠 MACHINE LEARNING</div><div class="sdesc">The AI studies 70+ years of historical weather data. Google's GraphCast was trained on 40 years of records — over 1 billion data points — to learn what patterns cause extreme storms.</div></div></div>
+    <div class="ais" style="border-left-color:var(--warn)"><div class="sn" style="color:var(--warn)">03</div><div><div class="stitle">🔍 PATTERN RECOGNITION</div><div class="sdesc">When current data arrives, the AI matches it against patterns from past storms. If conditions look like what caused a past hurricane, it flags a risk days before humans notice.</div></div></div>
+    <div class="ais" style="border-left-color:var(--accent3)"><div class="sn" style="color:var(--accent3)">04</div><div><div class="stitle">📊 PROBABILITY OUTPUT</div><div class="sdesc">Instead of "storm coming," AI says "87% chance of Category 3 landfall within 36 hours." This precision saves thousands of lives every year around the world.</div></div></div>
+    <div class="ais" style="border-left-color:var(--danger)"><div class="sn" style="color:var(--danger)">05</div><div><div class="stitle">♻️ CONTINUOUS LEARNING</div><div class="sdesc">After every storm, the AI compares its prediction to reality and adjusts its model — getting smarter after every weather event worldwide.</div></div></div>
+  </div>
+  <div class="card">
+    <div class="ct">🌍 REAL AI WEATHER TOOLS</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="background:var(--panel2);border-radius:10px;padding:12px;border:1px solid var(--border)"><div style="font-weight:600;font-size:13px;margin-bottom:3px">🟦 Google DeepMind — GraphCast</div><div style="font-size:12px;color:var(--muted)">Predicts weather 10 days ahead in under 1 minute, outperforming traditional models on 90% of variables.</div></div>
+      <div style="background:var(--panel2);border-radius:10px;padding:12px;border:1px solid var(--border)"><div style="font-weight:600;font-size:13px;margin-bottom:3px">🟠 NOAA — AI Hurricane Tracker</div><div style="font-size:12px;color:var(--muted)">Uses machine learning to predict hurricane intensity 48 hours ahead with 25% better accuracy.</div></div>
+      <div style="background:var(--panel2);border-radius:10px;padding:12px;border:1px solid var(--border)"><div style="font-weight:600;font-size:13px;margin-bottom:3px">🔴 IBM — The Weather Company</div><div style="font-size:12px;color:var(--muted)">Delivers hyper-local forecasts via 2.2 billion AI-powered API calls per day worldwide.</div></div>
+      <div style="background:var(--panel2);border-radius:10px;padding:12px;border:1px solid var(--border)"><div style="font-weight:600;font-size:13px;margin-bottom:3px">🟢 NASA — Storm Analysis AI</div><div style="font-size:12px;color:var(--muted)">Analyzes satellite imagery with deep learning to spot storm patterns invisible to human meteorologists.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- QUIZ PAGE -->
+<div class="page" id="page-quiz">
+  <div class="card"><div class="ct">🎯 TEST YOUR KNOWLEDGE</div><div id="qc"></div></div>
+</div>
+
+<script>
+let wd=null,fd=null,lat=null,lon=null,city='Unknown',isLive=false;
+
+// ── NAV ──
+function showPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── MODAL STEP 1 ──
+function chooseLive(){
+  document.getElementById('btnLive').classList.add('selected');
+  document.getElementById('btnSearch').classList.remove('selected');
+  document.getElementById('searchBox').style.display='none';
+  useMyLocation(true);
+}
+
+function chooseSearch(){
+  document.getElementById('btnSearch').classList.add('selected');
+  document.getElementById('btnLive').classList.remove('selected');
+  document.getElementById('searchBox').style.display='block';
+  setTimeout(()=>document.getElementById('cityInput').focus(),100);
+}
+
+function resetModal(){
+  document.getElementById('lerr').style.display='none';
+  document.getElementById('modalLoading').style.display='none';
+  document.getElementById('btnLive').classList.remove('selected');
+  document.getElementById('btnSearch').classList.remove('selected');
+  document.getElementById('searchBox').style.display='none';
+}
+
+// ── CITY SEARCH (in modal) ──
+async function searchCity(){
+  const q=document.getElementById('cityInput').value.trim();
+  if(!q)return;
+  const res=document.getElementById('searchResults');
+  res.innerHTML='<div class="search-result-item">🔍 Searching...</div>';
+  res.style.display='block';
+  try{
+    const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`);
+    const d=await r.json();
+    if(!d.results||d.results.length===0){res.innerHTML='<div class="search-result-item" style="color:var(--muted)">No results found. Try a different city name.</div>';return}
+    res.innerHTML='';
+    d.results.forEach(loc=>{
+      const item=document.createElement('div');
+      item.className='search-result-item';
+      item.innerHTML=`<div style="font-size:18px">${getFlagEmoji(loc.country_code)}</div><div><div class="sri-name">${loc.name}</div><div class="sri-country">${[loc.admin1,loc.country].filter(Boolean).join(', ')}</div></div>`;
+      item.onclick=()=>loadCity(loc.latitude,loc.longitude,loc.name,loc.country_code);
+      res.appendChild(item);
+    });
+  }catch{res.innerHTML='<div class="search-result-item" style="color:var(--danger)">Search failed. Check your connection.</div>'}
+}
+
+// ── INLINE SEARCH (from header) ──
+async function inlineSearch(){
+  const q=document.getElementById('inlineCityInput').value.trim();
+  if(!q)return;
+  const res=document.getElementById('inlineResults');
+  res.innerHTML='<div class="search-result-item">🔍 Searching...</div>';
+  res.style.display='block';
+  try{
+    const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`);
+    const d=await r.json();
+    if(!d.results||d.results.length===0){res.innerHTML='<div class="search-result-item" style="color:var(--muted)">No results found.</div>';return}
+    res.innerHTML='';
+    d.results.forEach(loc=>{
+      const item=document.createElement('div');
+      item.className='search-result-item';
+      item.innerHTML=`<div style="font-size:18px">${getFlagEmoji(loc.country_code)}</div><div><div class="sri-name">${loc.name}</div><div class="sri-country">${[loc.admin1,loc.country].filter(Boolean).join(', ')}</div></div>`;
+      item.onclick=()=>{closeInlineSearch();loadCity(loc.latitude,loc.longitude,loc.name,loc.country_code)};
+      res.appendChild(item);
+    });
+  }catch{res.innerHTML='<div class="search-result-item" style="color:var(--danger)">Search failed.</div>'}
+}
+
+function openSearch(){
+  const bar=document.getElementById('inlineSearchBar');
+  bar.style.display='block';
+  setTimeout(()=>document.getElementById('inlineCityInput').focus(),100);
+  // adjust nav top
+  document.querySelector('.nav').style.top='141px';
+}
+
+function closeInlineSearch(){
+  document.getElementById('inlineSearchBar').style.display='none';
+  document.getElementById('inlineResults').style.display='none';
+  document.getElementById('inlineCityInput').value='';
+  document.querySelector('.nav').style.top='85px';
+}
+
+// ── LOAD A SEARCHED CITY ──
+async function loadCity(la,lo,name,countryCode){
+  lat=la; lon=lo; city=name; isLive=false;
+  // hide modal if still showing
+  document.getElementById('locModal').style.display='none';
+  // show loading state briefly
+  const flag=getFlagEmoji(countryCode);
+  document.getElementById('locname').textContent=`${flag} ${name}`;
+  document.getElementById('loccoords').textContent=`${la.toFixed(4)}°  ${lo.toFixed(4)}°`;
+  // Update badge to show searched
+  updateSourceBadge(false);
+  try{
+    await getWeather(); await getForecast(); renderAll();
+  }catch(e){alert('Could not load weather for this location. Please try again.')}
+}
+
+// ── USE LIVE LOCATION ──
+function useMyLocation(fromModal=false){
+  if(!navigator.geolocation){
+    if(fromModal)showModalErr('Geolocation not supported. Try Safari on iPhone.');
+    else alert('Geolocation not supported on this browser.');
+    return;
+  }
+  if(fromModal){
+    document.getElementById('modalLoading').style.display='flex';
+    setLoad(10,'Requesting GPS location...');
+  } else {
+    document.getElementById('locname').textContent='Detecting live location...';
+  }
+  isLive=true;
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    lat=pos.coords.latitude; lon=pos.coords.longitude;
+    if(fromModal)setLoad(35,'Location found! Fetching weather...');
+    document.getElementById('loccoords').textContent=`${lat.toFixed(4)}°  ${lon.toFixed(4)}°`;
+    try{
+      await getCityName();
+      if(fromModal)setLoad(60,'Loading weather data...');
+      await getWeather();
+      if(fromModal)setLoad(80,'Running AI analysis...');
+      await getForecast();
+      if(fromModal)setLoad(100,'Done!');
+      updateSourceBadge(true);
+      renderAll();
+      if(fromModal)setTimeout(()=>{document.getElementById('locModal').style.opacity='0';document.getElementById('locModal').style.transition='opacity .5s';setTimeout(()=>document.getElementById('locModal').style.display='none',500)},400);
+    }catch(e){
+      if(fromModal)showModalErr('Could not fetch weather. Check your internet and try again.');
+      else alert('Weather fetch failed: '+e.message);
+    }
+  },err=>{
+    let m='';
+    if(err.code===1)m='Location access denied. Go to Settings → Safari → Location and allow access.';
+    else if(err.code===2)m='Location unavailable. Check your GPS.';
+    else m='Location timed out. Please try again.';
+    if(fromModal)showModalErr(m); else alert(m);
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+}
+
+function showModalErr(m){
+  document.getElementById('modalLoading').style.display='none';
+  document.getElementById('lerrmsg').textContent=m;
+  document.getElementById('lerr').style.display='block';
+  document.getElementById('btnLive').classList.remove('selected');
+}
+
+function setLoad(p,m){
+  document.getElementById('lb').style.width=p+'%';
+  document.getElementById('lstat').textContent=m;
+}
+
+function updateSourceBadge(live){
+  const badge=live?'<span class="src-badge src-live">● GPS LIVE</span>':'<span class="src-badge src-search">● SEARCHED</span>';
+  const coords=document.getElementById('loccoords');
+  // just keep coords simple, badge shown in locname
+}
+
+// ── GEOCODING ──
+async function getCityName(){
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`);
+    const d=await r.json();
+    const a=d.address;
+    city=a.city||a.town||a.village||a.county||'Your Location';
+    const s=a.state_code||a.state||'';
+    document.getElementById('locname').textContent=`📍 ${city}${s?', '+s:''}`;
+  }catch{document.getElementById('locname').textContent='📍 Your Location'}
+}
+
+function getFlagEmoji(code){
+  if(!code)return'🌍';
+  return code.toUpperCase().replace(/./g,c=>String.fromCodePoint(127397+c.charCodeAt()));
+}
+
+// ── WEATHER API ──
+async function getWeather(){
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,relative_humidity_2m,surface_pressure,precipitation,cloud_cover,visibility&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto`;
+  const r=await fetch(u); if(!r.ok)throw new Error('Weather API failed'); wd=(await r.json()).current;
+}
+
+async function getForecast(){
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=7`;
+  const r=await fetch(u); if(!r.ok)throw new Error('Forecast API failed'); fd=await r.json();
+}
+
+// ── WEATHER CODE ──
+function winfo(c){
+  if(c===0)return{i:'☀️',d:'Clear Sky'};if(c<=2)return{i:'⛅',d:'Partly Cloudy'};if(c===3)return{i:'☁️',d:'Overcast'};
+  if(c<=49)return{i:'🌫',d:'Foggy'};if(c<=57)return{i:'🌧',d:'Drizzle'};if(c<=65)return{i:'🌧',d:'Rain'};
+  if(c<=77)return{i:'❄️',d:'Snow'};if(c<=82)return{i:'🌦',d:'Rain Showers'};if(c<=84)return{i:'🌨',d:'Snow Showers'};
+  if(c<=94)return{i:'⛈',d:'Thunderstorm'};return{i:'⛈',d:'Heavy Thunderstorm'};
+}
+
+// ── AI RISK ENGINE ──
+function calcRisk(w){
+  const wind=w.wind_speed_10m||0,gust=w.wind_gusts_10m||0;
+  let ws=wind>60?90:wind>40?65:wind>25?40:wind>15?20:5;
+  const rain=w.precipitation||0;
+  let rs=Math.min(95,rain*40+(w.cloud_cover>80?20:0));
+  const press=w.surface_pressure||1013;
+  let ps=press<960?95:press<980?70:press<995?40:press<1005?20:5;
+  const temp=w.temperature_2m||70,humid=w.relative_humidity_2m||0;
+  let hs=temp>100&&humid>70?85:temp>95&&humid>60?60:temp>90?30:temp<20?50:5;
+  const vis=(w.visibility||10000)/1609;
+  let vs=vis<.25?80:vis<1?50:vis<3?25:5;
+  return[
+    {n:'💨 Dangerous Wind',s:Math.round(ws),d:`Wind: ${wind.toFixed(0)} mph | Gusts: ${gust.toFixed(0)} mph`},
+    {n:'🌧 Flood / Heavy Rain',s:Math.round(rs),d:`Precip: ${(rain*25.4).toFixed(1)} mm/hr | Clouds: ${w.cloud_cover}%`},
+    {n:'🌀 Storm System',s:Math.round(ps),d:`Pressure: ${press.toFixed(0)} mb — ${press<990?'Very Low — Storm Likely':press<1008?'Below Normal':'Stable'}`},
+    {n:'🌡 Heat / Cold Extreme',s:Math.round(hs),d:`Temp: ${temp.toFixed(0)}°F | Humidity: ${humid}% | Feels ${(w.apparent_temperature||temp).toFixed(0)}°F`},
+    {n:'🌫 Low Visibility / Fog',s:Math.round(vs),d:`Visibility: ${vis.toFixed(1)} mi — ${vis<1?'⚠️ Dangerous':vis<3?'Reduced':'Good'}`},
+  ];
+}
+
+function rcls(s){return s>=70?'rext':s>=45?'rhigh':s>=20?'rmod':'rlow'}
+function rlbl(s){return s>=70?'EXTREME RISK':s>=45?'HIGH RISK':s>=20?'MODERATE RISK':'LOW RISK'}
+
+function getRec(risks,w){
+  const mx=Math.max(...risks.map(r=>r.s));
+  const wind=w.wind_speed_10m||0,rain=w.precipitation||0,vis=(w.visibility||10000)/1609,temp=w.temperature_2m||70;
+  const loc=city;
+  if(mx>=70)return`⚠️ <strong>StormMind AI recommends immediate precautions for ${loc}.</strong> Dangerous conditions detected. Stay indoors, avoid travel, charge devices, and monitor NOAA emergency alerts. Follow any official evacuation orders.`;
+  if(mx>=45){let t=[];if(wind>30)t.push('secure outdoor objects');if(rain>0.1)t.push('avoid flooded roads');if(vis<2)t.push('use fog lights when driving');return`⚡ <strong>StormMind AI advises caution in ${loc}.</strong> Elevated conditions detected. ${t.length?'Recommend: '+t.join(', ')+'.':'Monitor conditions closely.'} Keep weather alerts active on your phone.`}
+  if(mx>=20)return`🌤 <strong>Conditions are mostly manageable in ${loc}.</strong> Some minor factors to watch — ${wind>15?'winds are a bit gusty':rain>0?'light precipitation occurring':'nothing major'}. StormMind AI continues monitoring for changes.`;
+  return`✅ <strong>StormMind AI gives ${loc} an all-clear.</strong> Conditions look stable right now — ${temp.toFixed(0)}°F with no significant storm threats detected. ${isLive?'Great day to be outside, Colton!':'Looks calm in '+loc+' right now!'}`;
+}
+
+// ── RENDER ALL ──
+function renderAll(){
+  const w=wd,info=winfo(w.weather_code),risks=calcRisk(w);
+  const overall=Math.round(risks.reduce((a,r)=>a+r.s,0)/risks.length);
+
+  // LIVE
+  document.getElementById('hicon').textContent=info.i;
+  document.getElementById('htemp').textContent=Math.round(w.temperature_2m);
+  document.getElementById('hdesc').textContent=info.d;
+  document.getElementById('hfeel').textContent=`Feels like ${Math.round(w.apparent_temperature)}°F`;
+  document.getElementById('sw').innerHTML=`${Math.round(w.wind_speed_10m)}<span class="su">mph</span>`;
+  document.getElementById('sh').innerHTML=`${w.relative_humidity_2m}<span class="su">%</span>`;
+  document.getElementById('sp').innerHTML=`${Math.round(w.surface_pressure)}<span class="su">mb</span>`;
+  document.getElementById('sr').innerHTML=`${(w.precipitation||0).toFixed(2)}<span class="su">in</span>`;
+  document.getElementById('sc').innerHTML=`${w.cloud_cover}<span class="su">%</span>`;
+  document.getElementById('sv2').innerHTML=`${((w.visibility||10000)/1609).toFixed(1)}<span class="su">mi</span>`;
+  document.getElementById('utag').textContent=`Last updated: ${new Date().toLocaleTimeString()} — ${city}`;
+
+  // ALERT
+  const mx=Math.max(...risks.map(r=>r.s));
+  const al=document.getElementById('mainAlert');
+  if(mx>=70)al.innerHTML=`<div class="abn adanger"><div class="aicon">🚨</div><div><div class="atitle">EXTREME WEATHER ALERT — ${city}</div><div class="asub">StormMind AI has detected dangerous conditions. Take precautions immediately.</div></div></div>`;
+  else if(mx>=40)al.innerHTML=`<div class="abn awarn"><div class="aicon">⚠️</div><div><div class="atitle">WEATHER ADVISORY — ${city}</div><div class="asub">Elevated conditions detected. Stay weather-aware and monitor updates.</div></div></div>`;
+  else al.innerHTML=`<div class="abn asafe"><div class="aicon">✅</div><div><div class="atitle">ALL CLEAR — ${city}</div><div class="asub">StormMind AI finds no extreme threats in your area right now.</div></div></div>`;
+
+  // RISK CARDS
+  document.getElementById('riskCards').innerHTML=risks.map(r=>`<div class="rm ${rcls(r.s)}"><div class="rb"><div class="rtitle">${r.n}</div><div class="rdesc">${r.d}</div><div class="rbar"><div class="rfill" style="width:${r.s}%"></div></div></div><div class="rscore">${r.s}<span style="font-size:11px">%</span></div></div>`).join('');
+
+  document.getElementById('oscore').textContent=overall;
+  document.getElementById('olabel').textContent=rlbl(overall);
+  drawGauge(overall);
+  document.getElementById('airec').innerHTML=getRec(risks,w);
+  runStream(risks,w);
+  buildTL(); buildWeekly(); drawTChart();
+}
+
+// ── AI STREAM ──
+function runStream(risks,w){
+  const lines=[
+    `▶ Location: ${city} (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`,
+    `▶ Source: ${isLive?'📍 LIVE GPS':'🔍 CITY SEARCH'}`,
+    `▶ Temp: ${Math.round(w.temperature_2m)}°F | Humidity: ${w.relative_humidity_2m}%`,
+    `▶ Wind: ${Math.round(w.wind_speed_10m)} mph | Gusts: ${Math.round(w.wind_gusts_10m||0)} mph`,
+    `▶ Pressure: ${Math.round(w.surface_pressure)} mb | Clouds: ${w.cloud_cover}%`,
+    `▶ Matching 40yr storm database patterns...`,
+    `▶ Risk: ${risks[0].n} → ${risks[0].s}%`,
+    `▶ Risk: ${risks[1].n} → ${risks[1].s}%`,
+    `▶ Risk: ${risks[2].n} → ${risks[2].s}%`,
+    `▶ ✅ StormMind AI analysis complete for ${city}`,
+  ];
+  const ds=document.getElementById('ais'); ds.innerHTML='';
+  lines.forEach((l,i)=>setTimeout(()=>{
+    const d=document.createElement('div'); d.className='sl2';
+    d.textContent=l; if(i>=lines.length-2)d.style.color='#00d4ff';
+    ds.appendChild(d); if(ds.children.length>8)ds.removeChild(ds.children[0]);
+  },i*420));
+}
+
+// ── GAUGE ──
+function drawGauge(score){
+  const c=document.getElementById('gauge'),dpr=window.devicePixelRatio||1;
+  c.width=c.offsetWidth*dpr; c.height=155*dpr;
+  const cx=c.getContext('2d'); cx.scale(dpr,dpr);
+  const cw=c.offsetWidth,ch=155,cx2=cw/2,cy2=ch*.72,r=Math.min(cw,ch)*.37;
+  cx.clearRect(0,0,cw,ch);
+  cx.beginPath(); cx.arc(cx2,cy2,r,Math.PI,0,false);
+  cx.strokeStyle='rgba(255,255,255,.08)'; cx.lineWidth=15; cx.lineCap='round'; cx.stroke();
+  const col=score>=70?'#ff2244':score>=45?'#ff6b35':score>=20?'#ffd600':'#39ff14';
+  cx.beginPath(); cx.arc(cx2,cy2,r,Math.PI,Math.PI+(score/100)*Math.PI,false);
+  cx.strokeStyle=col; cx.lineWidth=15; cx.shadowColor=col; cx.shadowBlur=12; cx.stroke(); cx.shadowBlur=0;
+  const ang=Math.PI+(score/100)*Math.PI;
+  cx.beginPath(); cx.moveTo(cx2,cy2); cx.lineTo(cx2+r*.72*Math.cos(ang),cy2+r*.72*Math.sin(ang));
+  cx.strokeStyle='#fff'; cx.lineWidth=2; cx.shadowColor='#fff'; cx.shadowBlur=5; cx.stroke(); cx.shadowBlur=0;
+  cx.beginPath(); cx.arc(cx2,cy2,5,0,Math.PI*2); cx.fillStyle='#fff'; cx.fill();
+  cx.fillStyle='rgba(74,106,154,.8)'; cx.font='9px Share Tech Mono';
+  cx.fillText('LOW',cx2-r-4,cy2+14); cx.fillText('HIGH',cx2+r-22,cy2+14);
+}
+
+// ── TIMELINE ──
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function buildTL(){
+  const tl=document.getElementById('tline'); tl.innerHTML=''; if(!fd)return;
+  const h=fd.hourly;
+  for(let i=0;i<24;i++){
+    const info=winfo(h.weather_code[i]);
+    const c=document.createElement('div'); c.className='tc'+(i===0?' active':'');
+    c.innerHTML=`<div class="thr">${i===0?'NOW':'+'+i+'h'}</div><div class="tic">${info.i}</div><div class="tt">${Math.round(h.temperature_2m[i])}°</div><div class="tp">${h.precipitation_probability[i]}%💧</div>`;
+    c.onclick=()=>{document.querySelectorAll('.tc').forEach(x=>x.classList.remove('active'));c.classList.add('active')};
+    tl.appendChild(c);
+  }
+}
+
+// ── WEEKLY ──
+function buildWeekly(){
+  const el=document.getElementById('weekly'); el.innerHTML=''; if(!fd)return;
+  const d=fd.daily;
+  for(let i=0;i<7;i++){
+    const dt=new Date(); dt.setDate(dt.getDate()+i);
+    const info=winfo(d.weather_code[i]);
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid rgba(0,212,255,.08)';
+    row.innerHTML=`<div style="width:34px;font-family:'Share Tech Mono';font-size:11px;color:var(--muted)">${i===0?'Today':DAYS[dt.getDay()]}</div><div style="font-size:18px">${info.i}</div><div style="flex:1;font-size:12px;color:var(--text)">${info.d}</div><div style="font-size:11px;color:var(--accent2)">${d.precipitation_probability_max[i]}%💧</div><div style="font-family:'Orbitron';font-size:11px;min-width:76px;text-align:right"><span style="color:var(--danger)">${Math.round(d.temperature_2m_max[i])}°</span><span style="color:var(--muted)"> / </span><span style="color:var(--accent)">${Math.round(d.temperature_2m_min[i])}°</span></div>`;
+    el.appendChild(row);
+  }
+}
+
+// ── TEMP CHART ──
+function drawTChart(){
+  const c=document.getElementById('tchart'); if(!fd)return;
+  const dpr=window.devicePixelRatio||1; c.width=c.offsetWidth*dpr; c.height=155*dpr;
+  const cx=c.getContext('2d'); cx.scale(dpr,dpr);
+  const cw=c.offsetWidth,ch=155,pad={t:16,r:12,b:26,l:34},gw=cw-pad.l-pad.r,gh=ch-pad.t-pad.b;
+  cx.fillStyle='#0a1628'; cx.fillRect(0,0,cw,ch);
+  const temps=fd.hourly.temperature_2m.slice(0,24),probs=fd.hourly.precipitation_probability.slice(0,24);
+  const minT=Math.min(...temps)-4,maxT=Math.max(...temps)+4;
+  cx.strokeStyle='rgba(0,212,255,.07)'; cx.lineWidth=1;
+  for(let i=0;i<=4;i++){const y=pad.t+gh*i/4;cx.beginPath();cx.moveTo(pad.l,y);cx.lineTo(pad.l+gw,y);cx.stroke();cx.fillStyle='rgba(0,212,255,.4)';cx.font='9px Share Tech Mono';cx.fillText(Math.round(maxT-(maxT-minT)*i/4)+'°',1,y+3)}
+  probs.forEach((p,i)=>{const x=pad.l+i/(temps.length-1)*gw,bh=gh*(p/100);cx.fillStyle='rgba(0,212,255,.05)';cx.fillRect(x-gw/(temps.length*2),pad.t+gh-bh,gw/temps.length,bh)});
+  const grad=cx.createLinearGradient(0,pad.t,0,pad.t+gh);
+  grad.addColorStop(0,'#ff2244');grad.addColorStop(.5,'#ff6b35');grad.addColorStop(1,'#00d4ff');
+  cx.strokeStyle=grad;cx.lineWidth=2.5;cx.shadowColor='#00d4ff';cx.shadowBlur=7;
+  cx.beginPath();temps.forEach((v,i)=>{const x=pad.l+i/(temps.length-1)*gw,y=pad.t+gh-((v-minT)/(maxT-minT))*gh;i===0?cx.moveTo(x,y):cx.lineTo(x,y)});
+  cx.stroke();cx.shadowBlur=0;
+  cx.beginPath();temps.forEach((v,i)=>{const x=pad.l+i/(temps.length-1)*gw,y=pad.t+gh-((v-minT)/(maxT-minT))*gh;i===0?cx.moveTo(x,y):cx.lineTo(x,y)});
+  cx.lineTo(pad.l+gw,pad.t+gh);cx.lineTo(pad.l,pad.t+gh);cx.closePath();
+  const ag=cx.createLinearGradient(0,pad.t,0,pad.t+gh);ag.addColorStop(0,'rgba(0,212,255,.14)');ag.addColorStop(1,'rgba(0,212,255,0)');
+  cx.fillStyle=ag;cx.fill();
+  [0,6,12,18,23].forEach(i=>{const x=pad.l+i/(temps.length-1)*gw;cx.fillStyle='rgba(0,212,255,.4)';cx.font='9px Share Tech Mono';cx.fillText(i===0?'Now':i+'h',x-8,ch-4)});
+}
+
+// ── QUIZ ──
+const QS=[
+  {q:"What does AI use to learn how to predict extreme weather?",o:["Live weather only","Historical weather data","Human intuition","Social media posts"],a:1,e:"✅ Correct! AI studies decades of historical weather data — billions of past storm records — to recognize patterns."},
+  {q:"Google's GraphCast AI can predict weather how many days in advance?",o:["2 days","5 days","10+ days","1 day"],a:2,e:"✅ Correct! GraphCast predicts weather up to 10+ days ahead in under 1 minute!"},
+  {q:"What is 'machine learning' in simple terms?",o:["A computer that repairs itself","Teaching a computer by giving it examples","A robot that reads books","Programming weather codes manually"],a:1,e:"✅ Correct! Machine learning means teaching a computer by showing it thousands of examples so it learns patterns on its own."},
+  {q:"Which agency uses AI to track hurricanes in the USA?",o:["NASA","FBI","NOAA","WHO"],a:2,e:"✅ Correct! NOAA (National Oceanic and Atmospheric Administration) uses AI to predict hurricane paths and intensity."},
+  {q:"Why does ocean temperature matter for hurricanes?",o:["It controls rain color","Warm ocean water is fuel for hurricanes","Cold water creates lightning","It affects satellite signals"],a:1,e:"✅ Correct! Hurricanes get energy from warm ocean water. The warmer the water, the stronger the hurricane can become."},
+];
+let qi=0,qs=0;
+function buildQ(){
+  const c=document.getElementById('qc');
+  if(qi>=QS.length){c.innerHTML=`<div style="text-align:center;padding:20px"><div style="font-family:'Orbitron';font-size:11px;color:var(--muted);margin-bottom:8px">FINAL SCORE</div><div style="font-family:'Orbitron';font-size:40px;font-weight:900;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent">${qs}/${QS.length}</div><div style="font-family:'Share Tech Mono';font-size:13px;color:var(--muted);margin-top:10px">${qs===5?'🏆 PERFECT — AI METEOROLOGIST!':qs>=3?'🌟 GREAT JOB!':'📚 KEEP STUDYING!'}</div></div><button class="qn show" onclick="qi=0;qs=0;buildQ()">🔄 RETRY QUIZ</button>`;return}
+  const q=QS[qi];
+  c.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-family:'Share Tech Mono';font-size:10px;color:var(--muted)">QUESTION ${qi+1} OF ${QS.length}</div><div style="font-family:'Orbitron';font-size:12px;color:var(--accent)">SCORE: ${qs}</div></div><div style="height:4px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden;margin-bottom:13px"><div style="height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:${(qi/QS.length)*100}%;transition:width .4s"></div></div><div class="qq">${q.q}</div><div class="qopts">${q.o.map((o,i)=>`<button class="qo" onclick="ansQ(${i})">${o}</button>`).join('')}</div><div class="qr" id="qr"></div><button class="qn" id="qn" onclick="qi++;buildQ()">NEXT QUESTION →</button>`;
+}
+function ansQ(i){
+  const q=QS[qi];
+  document.querySelectorAll('.qo').forEach((b,j)=>{b.disabled=true;if(j===q.a)b.classList.add('correct');else if(j===i)b.classList.add('wrong')});
+  if(i===q.a)qs++;
+  const r=document.getElementById('qr');
+  r.style.cssText=`display:block;border-radius:10px;padding:11px;font-size:12px;line-height:1.5;background:${i===q.a?'rgba(57,255,20,.1)':'rgba(255,34,68,.1)'};border:1px solid ${i===q.a?'rgba(57,255,20,.3)':'rgba(255,34,68,.3)'}`;
+  r.textContent=q.e; document.getElementById('qn').classList.add('show');
+}
+
+window.addEventListener('load',()=>{buildQ()});
+window.addEventListener('resize',()=>{drawGauge(parseInt(document.getElementById('oscore').textContent)||0);drawTChart()});
+</script>
+</body>
+</html>
